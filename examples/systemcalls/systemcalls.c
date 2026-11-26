@@ -16,8 +16,8 @@ bool do_system(const char *cmd)
  *   and return a boolean true if the system() call completed with success
  *   or false() if it returned a failure
 */
-
-    return true;
+	int ret = system(cmd);
+	return (ret==0);
 }
 
 /**
@@ -58,9 +58,26 @@ bool do_exec(int count, ...)
  *   as second argument to the execv() command.
  *
 */
-
-    va_end(args);
-
+	pid_t pid = fork();
+	
+	if (pid < 0 ){
+    	va_end(args);
+    	return false;
+	}
+    
+    if (pid ==0){
+    	execv(command[0], command);
+    	return false;
+	}
+	
+	int status;
+	
+	if(waitpid(pid, %status, 0) == -1){
+		va_end(args);
+		return false;
+	}
+	
+	va_end(args);
     return true;
 }
 
