@@ -71,7 +71,7 @@ bool do_exec(int count, ...)
     
     if (pid ==0){
     	execv(command[0], command);
-    	return false;
+    	_exit(EXIT_FAILURE);
 	}
 	
 	int status;
