@@ -43,6 +43,7 @@ if [ ! -e ${OUTDIR}/linux-stable/arch/${ARCH}/boot/Image ]; then
 fi
 
 echo "Adding the Image in outdir"
+cp "${OUTDIR}/linux-stable/arch/${ARCH}/boot/Image" "${OUTDIR}"
 
 echo "Creating the staging directory for the root filesystem"
 cd "$OUTDIR"
@@ -56,7 +57,7 @@ fi
 mkdir -p rootfs && cd rootfs
 mkdir -p bin dev etc home lib lib64 proc sbin sys tmp usr var
 mkdir -p usr/bin usr/lib usr/sbin
-mkdir -p var/log
+mkdir -p var/log home/conf
 
 cd "$OUTDIR"
 if [ ! -d "${OUTDIR}/busybox" ]
@@ -97,7 +98,7 @@ make CROSS_COMPILE=${CROSS_COMPILE}
 
 # TODO: Copy the finder related scripts and executables to the /home directory
 # on the target rootfs
-cp -RL ${FINDER_APP_DIR}/* ${OUTDIR}/rootfs/home
+sudo cp -RL ${FINDER_APP_DIR}/* ${OUTDIR}/rootfs/home
 
 # TODO: Chown the root directory
 sudo chown -R root:root *
