@@ -85,7 +85,7 @@ SYSROOT=$(${CROSS_COMPILE}gcc -print-sysroot)
 cp -a ${SYSROOT}/lib/ld-linux-aarch64.so.1 ${OUTDIR}/rootfs/lib/
 cp -a ${SYSROOT}/lib64/libm.so.6 ${OUTDIR}/rootfs/lib64/
 cp -a ${SYSROOT}/lib64/libresolv.so.2 ${OUTDIR}/rootfs/lib64/
-cp -a ${SYSROOT}/lib64/liiibc.so.6 ${OUTDIR}/rootfs/lib64/
+cp -a ${SYSROOT}/lib64/libc.so.6 ${OUTDIR}/rootfs/lib64/
 
 # TODO: Make device nodes
 sudo mknod -m 666 dev/null c 1 3
@@ -101,9 +101,9 @@ make CROSS_COMPILE=${CROSS_COMPILE}
 sudo cp -RL ${FINDER_APP_DIR}/* ${OUTDIR}/rootfs/home
 
 # TODO: Chown the root directory
-sudo chown -R root:root *
+sudo chown -R root:root ${OUTDIR}/rootfs
 
 # TODO: Create initramfs.cpio.gz
 cd ${OUTDIR}/rootfs
 find . | cpio -H newc -ov --owner root:root > ${OUTDIR}/initramfs.cpio
-gzip -f initramfs.cpio
+gzip -f ${OUTDIR}/initramfs.cpio
