@@ -54,7 +54,7 @@ then
 fi
 
 # TODO: Create necessary base directories
-mkdir -p rootfs && cd rootfs
+mkdir -p ${OUTDIR}/rootfs && cd rootfs
 mkdir -p bin dev etc home lib lib64 proc sbin sys tmp usr var
 mkdir -p usr/bin usr/lib usr/sbin
 mkdir -p var/log home/conf
@@ -103,8 +103,9 @@ cp ${FINDER_APP_DIR}/writer ${OUTDIR}/rootfs/home/
 sudo cp "${FINDER_APP_DIR}/finder.sh" "${OUTDIR}/rootfs/home"
 sudo cp "${FINDER_APP_DIR}/finder-test.sh" "${OUTDIR}/rootfs/home"
 sudo cp "${FINDER_APP_DIR}/autorun-qemu.sh" "${OUTDIR}/rootfs/home"
-sudo cp "${FINDER_APP_DIR}/conf/assignment.txt" "${OUTDIR}/rootfs/home/conf"
 sudo cp "${FINDER_APP_DIR}/conf/username.txt" "${OUTDIR}/rootfs/home/conf"
+sudo cp "${FINDER_APP_DIR}/conf/assignment.txt" "${OUTDIR}/rootfs/home/conf"
+
 
 # TODO: Chown the root directory
 sudo chown -R root:root ${OUTDIR}/rootfs
