@@ -100,7 +100,11 @@ make CROSS_COMPILE=${CROSS_COMPILE}
 
 # TODO: Copy the finder related scripts and executables to the /home directory
 # on the target rootfs
-sudo cp -RL ${FINDER_APP_DIR}/* ${OUTDIR}/rootfs/home
+sudo cp "${FINDER_APP_DIR}/finder.sh" "${OUTDIR}/rootfs/home"
+sudo cp "${FINDER_APP_DIR}/finder-test.sh" "${OUTDIR}/rootfs/home"
+sudo cp "${FINDER_APP_DIR}/autorun-qemu.sh" "${OUTDIR}/rootfs/home"
+sudo cp "${FINDER_APP_DIR}/conf/assignment.txt" "${OUTDIR}/rootfs/home/conf"
+sudo cp "${FINDER_APP_DIR}/conf/username.txt" "${OUTDIR}/rootfs/home/conf"
 
 # TODO: Chown the root directory
 sudo chown -R root:root ${OUTDIR}/rootfs
@@ -108,4 +112,4 @@ sudo chown -R root:root ${OUTDIR}/rootfs
 # TODO: Create initramfs.cpio.gz
 cd ${OUTDIR}/rootfs
 find . | cpio -H newc -ov --owner root:root > ${OUTDIR}/initramfs.cpio
-gzip -f ${OUTDIR}/initramfs.cpio
+gzip -f initramfs.cpio
