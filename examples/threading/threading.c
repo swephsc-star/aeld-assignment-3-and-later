@@ -64,7 +64,7 @@ bool start_thread_obtaining_mutex(pthread_t *thread, pthread_mutex_t *mutex,int 
     data->mutex = mutex;
     data->wait_to_obtain_ms = wait_to_obtain_ms;
     data->wait_to_release_ms = wait_to_release_ms;
-    data->thread_completed_success = false;
+    data->thread_complete_success = false;
     
     if(pthread_create(thread, NULL, threadfunc, data) != 0) {
     	ERROR_LOG("pthread create failed");
