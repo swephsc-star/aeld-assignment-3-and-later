@@ -111,7 +111,27 @@ static int receive_packet(int clientfd,
             *packet = NULL;
             return -1;
         }
-
+        
+        if (received == 0)
+        {
+        	if (used > 0)
+        	{
+        		*packet_length = used;
+        		return 0;
+        	}
+        	
+        	free(*packet);
+        	*packet = NULL;
+        	return -1;
+        }
+        
+        if (received < 0)
+        {
+			free(*packet);
+			*packet = NULL;
+			return -1;
+		}
+        
         if (used + (size_t)received > allocated)
         {
             allocated += CHUNK_SIZE;
