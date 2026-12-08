@@ -2,6 +2,7 @@ CC     = $(CROSS_COMPILE)gcc
 CFLAGS = -Wall -Wextra -g
 TARGET = aesdsocket
 SRC    = aesdsocket.c
+LDFLAGS = -lpthread -lrt
 
 
 .PHONY: all default clean
@@ -9,7 +10,7 @@ SRC    = aesdsocket.c
 all default: $(TARGET)
 
 $(TARGET): aesdsocket.c
-	$(CC) $(CFLAGS) $< -o $@
+	$(CC) $(CFLAGS) $(LDFLAGS) $< -o $@
 	
 clean:
 	rm -f $(TARGET)

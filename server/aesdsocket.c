@@ -14,17 +14,38 @@
 #include <sys/types.h>
 #include <syslog.h>
 #include <unistd.h>
+#include <pthread.h>
+#include <sys/queue.h>
+#include <time.h>
 
 #define PORT "9000"
 #define CHUNK_SIZE 1024
 #define DATAFILE "/var/tmp/aesdsocketdata"
 
 static volatile sig_atomic_t shutdown_requested = 0;
+static pthread_mutex_t file_mutex = PTHREAD_MUTEX_INITIALIZER;
+static int serverfd = -1;
+
+struct thread_data {
+	pthread_t thread_id;
+	int clientfd;
+	char ip[INET_ADDRSTRLEN];
+	bool complete;
+	SLIST_ENTRY(thread_data) entries;
+};
+
+SLIST_HEAD(thread_list, thread_data);
+static struct thread_list threads = SLIST_HEAD_INITIALIZER(threads);
 
 static void signal_handler(int sig)
 {
     (void)sig;
     shutdown_requested = 1;
+    
+    if(serverfd != -1)
+    {
+    	shutdown(serverfd, SHUT_RDWR);
+    }
 }
 
 static int create_server_socket(void)
@@ -112,27 +133,7 @@ static int receive_packet(int clientfd,
             return -1;
         }
         
-        if (received == 0)
-        {
-        	if (used > 0)
-        	{
-        		*packet_length = used;
-        		return 0;
-        	}
-        	
-        	free(*packet);
-        	*packet = NULL;
-        	return -1;
-        }
-        
-        if (received < 0)
-        {
-			free(*packet);
-			*packet = NULL;
-			return -1;
-		}
-        
-        if (used + (size_t)received > allocated)
+        while (used + (size_t)received > allocated)
         {
             allocated += CHUNK_SIZE;
 
@@ -245,6 +246,64 @@ static int send_file_to_client(int clientfd)
     return 0;
 }
 
+static void *client_thread(void *arg)
+{
+	struct thread_data *thread = (struct thread_data *)arg;
+	
+	char *packet = NULL;
+	size_t packet_length = 0;
+	
+	if(receive_packet(thread->clientfd, &packet, &packet_length) == 0)
+	{
+		pthread_mutex_lock(&file_mutex);
+		if(append_to_file(packet, packet_length) == 0)
+		{
+			send_file_to_client(thread->clientfd);
+		}
+		pthread_mutex_unlock(&file_mutex);
+	}
+	
+	free(packet);
+	syslog(LOG_INFO, "Closed connection from %s", thread->ip);
+	close(thread->clientfd);
+	thread->complete = true;
+	
+	return NULL;	
+}
+
+static void *timestamp_thread(void *arg)
+{
+	while(!shutdown_requested)
+	{
+		for (int i = 0; i< 10 && !shutdown_requested; i++)
+		{
+			sleep(1);
+		}
+		
+		time_t t = time(NULL);
+		
+		struct tm tm_info;
+		
+		localtime_r(&t, &tm_info);
+		
+		char timestamp[128];
+		
+		strftime(
+			timestamp,
+			sizeof(timestamp),
+			"timestamp:%a, %d %b %Y %H:%M:%S %z\n",
+			&tm_info);
+			
+		pthread_mutex_lock(&file_mutex);
+		
+		append_to_file(timestamp, strlen(timestamp));
+		
+		pthread_mutex_unlock(&file_mutex);
+	}
+	
+	return NULL;
+}
+
 int main(int argc, char *argv[])
 {
     bool daemon_mode = false;
@@ -268,7 +327,7 @@ int main(int argc, char *argv[])
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGTERM, &sa, NULL);
 
-    int serverfd = create_server_socket();
+    serverfd = create_server_socket();
 
     if (serverfd == -1)
     {
@@ -287,8 +346,40 @@ int main(int argc, char *argv[])
         setsid();
     }
 
+	pthread_t timestamp_tid;
+	
+	pthread_create(
+		&timestamp_tid,
+		NULL,
+		timestamp_thread,
+		NULL);
+
     while (!shutdown_requested)
     {
+    
+    	struct thread_data *curr = SLIST_FIRST(&threads);
+    	
+    	while (curr)
+    	{
+    		struct thread_data *next = SLIST_NEXT(curr, entries);
+    		
+    		if(curr->complete)
+    		{
+    			pthread_join(
+    				curr->thread_id,
+    				NULL);
+    				
+    			SLIST_REMOVE(
+    				&threads,
+    				curr,
+    				thread_data,
+    				entries);
+    				
+    			free(curr);
+    		}
+    		curr = next;
+    	}
+    	
         struct sockaddr_in client_addr;
         socklen_t len = sizeof(client_addr);
 
@@ -299,6 +390,11 @@ int main(int argc, char *argv[])
 
         if (clientfd == -1)
         {
+        	if(shutdown_requested)
+        	{
+        		break;
+        	}
+        	
             continue;
         }
 
@@ -313,32 +409,83 @@ int main(int argc, char *argv[])
                "Accepted connection from %s",
                ip);
 
-        char *packet = NULL;
-        size_t packet_length = 0;
+        //if (receive_packet(clientfd,
+        //                   &packet,
+        //                   &packet_length) == 0)
+        //{
+        //    append_to_file(packet,
+        //                   packet_length);
+		//
+        //    send_file_to_client(clientfd);
+        //}
 
-        if (receive_packet(clientfd,
-                           &packet,
-                           &packet_length) == 0)
-        {
-            append_to_file(packet,
-                           packet_length);
+        //free(packet);
 
-            send_file_to_client(clientfd);
-        }
+        //syslog(LOG_INFO,
+        //       "Closed connection from %s",
+        //       ip);
 
-        free(packet);
+        //close(clientfd);
 
-        syslog(LOG_INFO,
-               "Closed connection from %s",
-               ip);
+		struct thread_data *thread = malloc(sizeof(*thread));
+		
+		if(NULL == thread)
+		{
+			close(clientfd);
+			continue;
+		}
+		
+		thread->clientfd = clientfd;
+		thread->complete = false;
+		
+		strncpy(
+			thread->ip,
+			ip,
+			sizeof(thread->ip) - 1);
+			
+		thread->ip[sizeof(thread->ip) - 1] = '\0';
 
-        close(clientfd);
+		if(pthread_create(
+			&thread->thread_id,
+			NULL,
+			client_thread,
+			thread) != 0)
+		{
+			close(clientfd);
+			free(thread);
+			continue;
+		}
+			
+		SLIST_INSERT_HEAD(
+			&threads,
+			thread,
+			entries);
+    }
+    
+    struct thread_data *thread;
+    
+    SLIST_FOREACH(thread, &threads, entries)
+    {
+    	shutdown(thread->clientfd, SHUT_RDWR);
+    }
+    
+    while(!SLIST_EMPTY(&threads))
+    {
+    	struct thread_data *thread = SLIST_FIRST(&threads);
+    	
+    	pthread_join(thread->thread_id, NULL);
+    	SLIST_REMOVE_HEAD(&threads, entries);
+    	free(thread);
     }
 
     close(serverfd);
 
     unlink(DATAFILE);
 
+	pthread_join(timestamp_tid, NULL);
+
+	pthread_mutex_destroy(&file_mutex);
+	
     closelog();
 
     return EXIT_SUCCESS;
